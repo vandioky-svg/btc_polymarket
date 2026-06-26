@@ -1,0 +1,252 @@
+round:
+  length_seconds:
+    value: 300
+    justification: "Polymarket BTC UP/DOWN rounds in this task are 5 minute windows."
+  ptb_confirmation_max_lag_seconds:
+    value: 2.0
+    justification: "A PTB tick must be the first Chainlink tick at or immediately after window open; late startup ticks are not valid PTB confirmations."
+  tie_winner: "DOWN"
+  symbol: "BTCUSDT"
+  quote: "USDC"
+  rtds_symbol: "btc/usd"
+
+websocket:
+  stale_threshold_seconds:
+    value: 3.0
+    justification: "A three-second absence is material for a 300-second round while avoiding false stale transitions during normal internet jitter."
+  heartbeat_interval_seconds:
+    value: 15.0
+    justification: "Keeps websocket liveness checks well below the round horizon without adding message noise."
+  reconnect_initial_seconds:
+    value: 0.5
+    justification: "Fast first retry is appropriate for transient websocket drops."
+  reconnect_max_seconds:
+    value: 15.0
+    justification: "Caps retry backoff so a feed can recover inside a single 5 minute round."
+  queue_maxsize:
+    value: 10000
+    justification: "Large enough for short trade bursts while still applying backpressure if downstream processing fails."
+
+exchanges:
+  - name: "binance"
+    enabled: true
+    observation_noise_initial:
+      value: 4.0
+      justification: "Initial price observation variance in USD^2 before exchange-specific tick variance is learned."
+    stale_noise_multiplier:
+      value: 25.0
+      justification: "Stale feeds are not discarded but must be trusted substantially less."
+  - name: "bybit"
+    enabled: true
+    observation_noise_initial:
+      value: 4.0
+      justification: "Same initial prior as other spot venues until venue-specific tick variance is observed."
+    stale_noise_multiplier:
+      value: 25.0
+      justification: "Stale feeds are retained with widened noise per the task specification."
+  - name: "okx"
+    enabled: true
+    observation_noise_initial:
+      value: 4.0
+      justification: "Same initial prior as other spot venues until venue-specific tick variance is observed."
+    stale_noise_multiplier:
+      value: 25.0
+      justification: "Stale feeds are retained with widened noise per the task specification."
+
+kalman:
+  process_noise_per_second:
+    value: 2.0
+    justification: "Allows latent efficient price to move between asynchronous observations without overreacting to a single trade."
+  initial_state_variance:
+    value: 25.0
+    justification: "Wide initial uncertainty until at least two active exchanges are observed."
+  inactive_exchange_variance_multiplier:
+    value: 9.0
+    justification: "Reflects increased uncertainty when fewer than all three exchanges are active."
+  min_observation_variance:
+    value: 0.01
+    justification: "Prevents numerical collapse of exchange observation variance."
+
+volatility:
+  halflife_seconds:
+    value: 30.0
+    justification: "Task explicitly requires a 30 second EWMA halflife for volatility sufficient statistics."
+  prior_alpha:
+    value: 3.0
+    justification: "Weakly informative inverse-gamma prior with finite posterior variance."
+  prior_beta:
+    value: 0.000003
+    justification: "Weak prior around sub-second BTC log-return variance; live returns dominate quickly."
+  min_sigma_per_second:
+    value: 0.00001
+    justification: "Prevents probability overconfidence during temporarily flat ticks."
+  max_single_update_abs_log_return:
+    value: 0.003
+    justification: "Caps isolated one-second spike contamination while allowing large BTC moves inside a 5 minute window."
+  reset_alpha:
+    value: 3.0
+    justification: "Regime reset widens posterior while preserving finite variance."
+  reset_beta_multiplier:
+    value: 4.0
+    justification: "BOCPD reset increases volatility uncertainty rather than forcing a directional probability move."
+
+kyle:
+  halflife_seconds:
+    value: 60.0
+    justification: "Task explicitly requires a 60 second EWMA halflife for order-flow drift."
+  prior_mean:
+    value: 0.0
+    justification: "Task requires zero drift prior under the null hypothesis."
+  prior_variance:
+    value: 0.00000025
+    justification: "Conservative drift uncertainty before fresh signed order flow is observed."
+  impact_scale:
+    value: 0.00000002
+    justification: "Converts signed BTC notional imbalance into per-second log-return drift with conservative magnitude."
+  observation_variance:
+    value: 0.00000004
+    justification: "Keeps Kyle drift posterior uncertain unless signed flow is persistent and cross-exchange supported."
+  stale_revert_seconds:
+    value: 5.0
+    justification: "If order flow is unavailable or stale, drift must revert to zero instead of being invented."
+  consensus_window_seconds:
+    value: 2.0
+    justification: "Short window captures simultaneous cross-exchange flow agreement without using old flow."
+  consensus_all_multiplier:
+    value: 1.75
+    justification: "All three exchanges agreeing should strengthen the likelihood but not dominate price evidence."
+  consensus_one_multiplier:
+    value: 0.50
+    justification: "Single-exchange-only directional flow is discounted per the task."
+
+predictive:
+  credible_interval_mass:
+    value: 0.90
+    justification: "Task requires a 90 percent credible interval on prob_up."
+  input_smoothing_halflife_seconds:
+    value: 2.0
+    justification: "Smooths S, sigma, and mu before the predictive model without smoothing probability output."
+  expiry_epsilon_seconds:
+    value: 0.05
+    justification: "Numerical settlement limit for enforcing tau-to-zero convergence."
+  quadrature_points:
+    value: 11
+    justification: "Deterministic posterior integration over sigma and mu without random sampling noise."
+  max_sigma_draws_multiplier:
+    value: 12.0
+    justification: "Clamps extreme inverse-gamma tails that would otherwise dominate finite quadrature."
+
+bayes_factor:
+  commit_threshold:
+    value: 3.0
+    justification: "Requires materially more evidence than even odds before leaving NEUTRAL."
+  reversal_threshold:
+    value: 9.0
+    justification: "Reversal requires stronger evidence than initial commit, as required by hysteresis."
+  catastrophic_threshold:
+    value: 27.0
+    justification: "Open-position unlock is reserved for overwhelming opposite evidence."
+  min_evidence_ticks:
+    value: 5
+    justification: "Prevents single-tick direction changes."
+  epsilon_probability:
+    value: 0.000001
+    justification: "Numerical clamp for finite log Bayes factors without changing calibrated probability output."
+
+bocpd:
+  hazard_lambda_seconds:
+    value: 90.0
+    justification: "Prior expected regime duration is shorter than a round but long enough to avoid constant resets."
+  max_run_length:
+    value: 300
+    justification: "Maintains a full 5 minute run-length posterior."
+  changepoint_window_seconds:
+    value: 5
+    justification: "Risk engine needs recent changepoint probability, not full-history regime labels."
+  threshold:
+    value: 0.35
+    justification: "Elevated posterior changepoint probability triggers volatility widening and risk reduction."
+  predictive_variance_floor:
+    value: 0.0000000001
+    justification: "Prevents zero predictive variance in the Student-t BOCPD likelihood."
+  prior_mean:
+    value: 0.0
+    justification: "Log-return changepoint model starts centered at no return."
+  prior_kappa:
+    value: 1.0
+    justification: "Weak prior sample size for the normal-inverse-gamma BOCPD model."
+  prior_alpha:
+    value: 3.0
+    justification: "Finite variance prior for BOCPD predictive distribution."
+  prior_beta:
+    value: 0.000003
+    justification: "Weak per-second return variance prior aligned with volatility model scale."
+
+risk:
+  min_active_exchanges:
+    value: 2
+    justification: "Task requires trade blocking when fewer than two exchanges are active."
+  full_size_active_exchanges:
+    value: 3
+    justification: "Task says size should be reduced when fewer than three exchanges are active."
+  min_entry_time_seconds:
+    value: 20.0
+    justification: "Avoids late entries where fill latency can dominate remaining edge."
+  max_probability_ci_width:
+    value: 0.18
+    justification: "Wide probability uncertainty blocks entry per the task."
+  near_coinflip_width:
+    value: 0.04
+    justification: "Probabilities within four points of 0.50 receive size reduction."
+  elevated_changepoint_probability:
+    value: 0.20
+    justification: "BOCPD output above this level reduces size before hard reset threshold."
+  max_spread_bps:
+    value: 500.0
+    justification: "Wide Polymarket spreads reduce or block expected value after fees."
+  min_usdc:
+    value: 1.0
+    justification: "Prevents uneconomic dust orders."
+  max_usdc:
+    value: 25.0
+    justification: "Hard production safety cap for first deployment."
+  fractional_kelly:
+    value: 0.25
+    justification: "Fractional Kelly reduces sensitivity to probability calibration error."
+  balance_buffer_usdc:
+    value: 2.0
+    justification: "Leaves a collateral buffer for fees and rounding."
+
+execution:
+  entry_threshold:
+    value: 0.58
+    justification: "Requires directional edge beyond coinflip and estimated fees."
+  max_slippage_bps:
+    value: 100.0
+    justification: "Limit orders may not chase more than one percent beyond current executable quote."
+  order_timeout_seconds:
+    value: 4.0
+    justification: "Unfilled orders are cancelled quickly and all entry conditions re-evaluated."
+  taker_fee_bps:
+    value: 0.0
+    justification: "Default set to zero until venue-specific fee schedule is configured; EV logic keeps this explicit."
+  maker_fee_bps:
+    value: 0.0
+    justification: "Default set to zero until venue-specific fee schedule is configured; EV logic keeps this explicit."
+  post_only:
+    value: false
+    justification: "Limit orders are required; post-only can be enabled if maker-only behavior is desired."
+  builder_code: null
+
+polymarket:
+  private_key_env: "POLYMARKET_PRIVATE_KEY"
+  wallet_env: "POLYMARKET_WALLET"
+  api_key_env: null
+  up_token_id: null
+  down_token_id: null
+  market_id: null
+  condition_id: null
+
+logging:
+  level: "INFO"
+  file: "logs/bot.log"

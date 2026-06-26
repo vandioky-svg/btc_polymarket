@@ -1,0 +1,16 @@
+aiohttp>=3.9.0
+numpy>=1.26.0
+polymarket-client<0.2.0,>=0.1.0b7
+pydantic>=2.7.0
+PyYAML>=6.0.1
+scipy>=1.11.0
+websockets>=12.0
+
+[dev]
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+
+[terminal]
+
+[terminal:platform_system == "Windows"]
+windows-curses>=2.3.3

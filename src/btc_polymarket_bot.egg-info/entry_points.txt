@@ -1,0 +1,2 @@
+[console_scripts]
+btc-polymarket-bot = btc_polymarket_bot.app:main

@@ -1,0 +1,52 @@
+Metadata-Version: 2.4
+Name: btc-polymarket-bot
+Version: 0.1.0
+Summary: Bayesian BTC UP/DOWN 5 minute Polymarket settlement probability bot
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: aiohttp>=3.9.0
+Requires-Dist: numpy>=1.26.0
+Requires-Dist: polymarket-client<0.2.0,>=0.1.0b7
+Requires-Dist: pydantic>=2.7.0
+Requires-Dist: PyYAML>=6.0.1
+Requires-Dist: scipy>=1.11.0
+Requires-Dist: websockets>=12.0
+Provides-Extra: terminal
+Requires-Dist: windows-curses>=2.3.3; platform_system == "Windows" and extra == "terminal"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23.0; extra == "dev"
+
+# BTC Polymarket Bayesian Bot
+
+Async Python trading bot for BTC UP/DOWN 5 minute Polymarket rounds.
+
+The probability model uses only external BTC spot exchange data from Binance,
+Bybit, and OKX plus the immutable Chainlink RTDS PTB. Polymarket market data is
+isolated to execution pricing, order state, balances, and position state.
+
+## Install
+
+```powershell
+python -m pip install -e .[dev,terminal]
+```
+
+## Run
+
+```powershell
+btc-polymarket-bot --config config/bot.yaml
+```
+
+## Verify
+
+```powershell
+pytest
+```
+
+## Deliverables
+
+- Architecture and data flow: `docs/architecture.md`
+- Model derivations: `docs/math_models.md`
+- Calibration framework: `docs/calibration.md`
+- Known risks and limitations: `docs/risks.md`
+- Configuration with parameter justifications: `config/bot.yaml`

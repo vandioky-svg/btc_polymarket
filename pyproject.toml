@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "btc-polymarket-bot"
+version = "0.1.0"
+description = "Bayesian BTC UP/DOWN 5 minute Polymarket settlement probability bot"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.9.0",
+    "numpy>=1.26.0",
+    "polymarket-client>=0.1.0b7,<0.2.0",
+    "pydantic>=2.7.0",
+    "PyYAML>=6.0.1",
+    "scipy>=1.11.0",
+    "websockets>=12.0",
+]
+
+[project.optional-dependencies]
+terminal = [
+    "windows-curses>=2.3.3; platform_system == 'Windows'",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[project.scripts]
+btc-polymarket-bot = "btc_polymarket_bot.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
